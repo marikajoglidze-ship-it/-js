@@ -2,31 +2,32 @@ import express from "express";
 import cors from "cors";
 
 const app = express();
+const PORT = 3000;
 
-// აქ ვრთავ middleware-ებს
+// middleware
 app.use(express.json());
 app.use(cors());
 
-// აქ ვინახავ task-ებს
+// storage
 let tasks = [];
 
-
-// 🧪 TEST
+// TEST
 app.get("/", (req, res) => {
   res.send("OK");
 });
 
-
-// 📥 GET ყველა task
+// GET ALL
 app.get("/api/tasks", (req, res) => {
   res.json(tasks);
 });
 
-
-// ➕ CREATE
+// CREATE
 app.post("/api/tasks", (req, res) => {
 
-  // აქ ვქმნი ახალ task-ს
+  if (!req.body.title) {
+    return res.status(400).json({ error: "Title is required" });
+  }
+
   const task = {
     id: Date.now(),
     ...req.body
@@ -34,44 +35,48 @@ app.post("/api/tasks", (req, res) => {
 
   tasks.push(task);
 
-  res.json(task);
+  res.status(201).json(task);
 });
 
-
-// ✏️ UPDATE
+// UPDATE
 app.put("/api/tasks/:id", (req, res) => {
 
   const id = Number(req.params.id);
 
+  let found = false;
 
-  
-  // აქ ვაახლებ task-ს
   tasks = tasks.map(task => {
     if (task.id === id) {
+      found = true;
       return { ...task, ...req.body };
     }
     return task;
   });
 
+  if (!found) {
+    return res.status(404).json({ error: "Task not found" });
+  }
+
   res.json({ message: "Task updated" });
 });
 
-
-
-
-// ❌ DELETE
+// DELETE
 app.delete("/api/tasks/:id", (req, res) => {
 
   const id = Number(req.params.id);
 
-  // აქ ვშლი task-ს
-  tasks = tasks.filter(task => task.id !== id);
+  const newTasks = tasks.filter(task => task.id !== id);
+
+  if (newTasks.length === tasks.length) {
+    return res.status(404).json({ error: "Task not found" });
+  }
+
+  tasks = newTasks;
 
   res.json({ message: "Task deleted" });
 });
 
-
-// 📊 SUMMARY
+// SUMMARY
 app.get("/api/tasks/summary", (req, res) => {
 
   const total = tasks.length;
@@ -93,14 +98,11 @@ app.get("/api/tasks/summary", (req, res) => {
   });
 });
 
-
-// 📅 DAILY PLAN
+// DAILY PLAN
 app.get("/api/plan/today", (req, res) => {
 
-  // აქ ვტოვებ მხოლოდ აქტიურ task-ებს
   let activeTasks = tasks.filter(t => t.status !== "done");
 
-  // აქ ვალაგებ priority + deadline
   activeTasks.sort((a, b) => {
 
     const order = { high: 3, medium: 2, low: 1 };
@@ -115,8 +117,7 @@ app.get("/api/plan/today", (req, res) => {
   res.json(activeTasks);
 });
 
-
-// 🚀 START
-app.listen(3000, () => {
-  console.log("SERVER STARTED");
+// START
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
